@@ -244,7 +244,10 @@
                                     }
                                     fillColor = null;   /* 磁贴留白始终透明，由系统磁贴底色（BackgroundColor）透出 */
                                 } else {
-                                    var s = Math.min(job.w / source.w, job.h / source.h);
+                                    /* contain：整图适配；安全区比例先缩小适配盒（此模式对所有资产生效） */
+                                    var bw = (state.padH < 1) ? Math.max(1, Math.round(job.w * state.padH)) : job.w;
+                                    var bh = (state.padV < 1) ? Math.max(1, Math.round(job.h * state.padV)) : job.h;
+                                    var s = Math.min(bw / source.w, bh / source.h);
                                     fw = Math.max(1, Math.round(source.w * s));
                                     fh = Math.max(1, Math.round(source.h * s));
                                     fillColor = state.bgTransparent ? null : hexToRgb(state.bgColor);
