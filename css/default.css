@@ -42,7 +42,6 @@ body {
 #toolbar button.accent:hover { background: #388e3c; }
 #toolbar button.accent:disabled { background: #2e7d32; }
 #toolbar label { color: #aaa; }
-#toolbar input[type=range] { width: 150px; vertical-align: middle; }
 #toolbar input[type=color] { width: 34px; height: 26px; padding: 0; border: 1px solid #555; background: #3c3c3c; }
 #toolbar input:disabled { opacity: 0.4; }
 #toolbar .sep { width: 1px; height: 20px; background: #555; margin: 2px 10px 2px 2px; }
@@ -69,12 +68,33 @@ body {
     color: #9a9a9a; text-align: center; line-height: 2; pointer-events: none;
 }
 #placeholder .dim { color: #666; font-size: 12px; }
-#cropInfo {
-    position: absolute; left: 10px; bottom: 8px;
+
+/* 画布底部悬浮栏：裁剪信息 + 框大小滑杆 */
+#stageBar {
+    position: absolute; left: 0; right: 0; bottom: 0;
     display: none;
-    background: rgba(0, 0, 0, 0.6);
-    padding: 3px 10px;
-    border-radius: 3px;
+    align-items: center;
+    background: rgba(24, 24, 24, 0.9);
+    border-top: 1px solid #000000;
+    padding: 7px 12px;
+}
+#stageBar.shown { display: flex; }
+#stageBar .barflex { flex: 1 1 auto; }
+#stageBar label { color: #aaaaaa; margin-right: 8px; }
+#stageBar input[type=range] { width: 260px; vertical-align: middle; }
+#stageBar input:disabled { opacity: 0.4; }
+#stageBar button {
+    background: #3c3c3c; color: #e8e8e8; border: 1px solid #555;
+    padding: 3px 12px; font-size: 12px; font-family: inherit; cursor: pointer; border-radius: 2px;
+}
+#stageBar button:hover { background: #4a4a4a; }
+#stageBar button:disabled { opacity: 0.4; cursor: default; }
+#zoomPct {
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 12px; color: #9ecbff;
+    width: 46px; text-align: right; margin-right: 10px;
+}
+#cropInfo {
     font-family: Consolas, "Courier New", monospace;
     font-size: 12px;
     color: #ccddee;
@@ -100,6 +120,14 @@ body {
 .muted { color: #8a8a8a; }
 #srcInfo { line-height: 1.7; font-size: 12px; overflow-wrap: break-word; word-wrap: break-word; }
 
+#quickSel { margin-bottom: 8px; }
+#quickSel button {
+    background: #3c3c3c; color: #e8e8e8; border: 1px solid #555;
+    padding: 3px 10px; font-size: 11px; font-family: inherit;
+    cursor: pointer; border-radius: 10px; margin-right: 6px;
+}
+#quickSel button:hover { background: #4a4a4a; border-color: #777; }
+
 #groupList .grp {
     border: 1px solid #3a3a3a;
     border-radius: 3px;
@@ -120,6 +148,7 @@ body {
 }
 #groupList .tag.uwp { background: #0e639c; }
 #groupList .tag.w81 { background: #7a5c9e; }
+#groupList .tag.wp { background: #00838f; }
 #groupList .name { font-weight: 600; margin-right: 6px; }
 #groupList .desc { color: #999999; font-size: 11px; }
 #groupList .sizes {

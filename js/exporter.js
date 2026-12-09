@@ -144,7 +144,13 @@
                 });
             }
         });
-        return jobs;
+        /* 同名任务去重（如 8.1 与 WP8.1 家族的 scale-100/140 完全一致） */
+        var unique = [];
+        var seen = {};
+        jobs.forEach(function (j) {
+            if (!seen[j.name]) { seen[j.name] = 1; unique.push(j); }
+        });
+        return unique;
     }
 
     function encodeVariant(src, job, state, source, folder) {

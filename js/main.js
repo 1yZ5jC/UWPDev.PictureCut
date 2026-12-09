@@ -14,6 +14,9 @@
         exporting: false
     };
 
+    var TAG_CLASS = { "UWP 10": "uwp", "8.1": "w81", "WP 8.1": "wp" };
+    var TAG_TEXT = { "UWP 10": "UWP", "8.1": "8.1", "WP 8.1": "WP" };
+
     function $(id) { return document.getElementById(id); }
 
     function setStatus(text, isError) {
@@ -33,26 +36,31 @@
             PC.countVariants(state.groups, state.unplated) + " 个文件";
     }
 
+    function updateZoomPct() {
+        var el = $("zoomPct");
+        if (!state.file || state.fitMode !== "cover") { el.textContent = "—"; return; }
+        el.textContent = Math.round(PC.cropper.zoom * 100) + "%";
+    }
+
     function updateCropInfo() {
         var c = PC.cropper;
-        var el = $("cropInfo");
-        if (!state.file) { el.style.display = "none"; return; }
-        el.style.display = "block";
+        if (!state.file) { return; }
         if (state.fitMode === "contain") {
-            el.textContent = "完整包含：整图缩放至各目标尺寸，底色 " + state.bgColor;
+            $("cropInfo").textContent = "完整包含：整图缩放至各目标尺寸，底色 " + state.bgColor;
         } else {
-            el.textContent = "裁剪框 " + c.rect.x + "," + c.rect.y + " " + c.rect.w + "×" + c.rect.h +
-                " px — 导出时各资产按自身比例从框中心取图";
+            $("cropInfo").textContent = "裁剪框 " + c.rect.x + "," + c.rect.y + " " + c.rect.w + "×" + c.rect.h +
+                " px — 各资产按自身比例从框中心取图";
         }
+        updateZoomPct();
     }
 
     /* ---------- 右侧资产组列表 ---------- */
     function buildGroupList() {
         var host = $("groupList");
         var html = [];
+        PC._groupEls = {};
         PC.ASSET_GROUPS.forEach(function (g) {
-            var isUwp = (g.family === "UWP 10");
-            var checked = isUwp;
+            var checked = !!g.def;
             if (checked && state.groups.indexOf(g.id) === -1) { state.groups.push(g.id); }
             var sizeLines = g.variants.map(function (v) {
                 return escapeHtml(v.file) + " — " + v.w + "×" + v.h;
@@ -61,7 +69,7 @@
                 '<div class="grp' + (checked ? " checked open" : "") + '" data-id="' + g.id + '">' +
                     '<label class="head">' +
                         '<input type="checkbox"' + (checked ? " checked" : "") + ' />' +
-                        '<span class="tag ' + (isUwp ? "uwp" : "w81") + '">' + (isUwp ? "UWP" : "8.1") + '</span>' +
+                        '<span class="tag ' + (TAG_CLASS[g.family] || "") + '">' + (TAG_TEXT[g.family] || g.family) + '</span>' +
                         '<span class="name">' + g.name + '</span>' +
                         '<span class="desc">' + g.desc + '</span>' +
                     '</label>' +
@@ -74,6 +82,13 @@
         });
         host.innerHTML = html.join("");
 
+        /* 记录每组元素引用，供快选按钮使用 */
+        var nodes = host.querySelectorAll(".grp");
+        for (var i = 0; i < nodes.length; i++) {
+            var id = nodes[i].getAttribute("data-id");
+            PC._groupEls[id] = { el: nodes[i], box: nodes[i].querySelector("input") };
+        }
+
         host.addEventListener("change", function (e) {
             var box = e.target;
             if (!box || box.tagName !== "INPUT" || box.id === "chkUnplated") { return; }
@@ -85,8 +100,8 @@
                 if (state.groups.indexOf(id) === -1) { state.groups.push(id); }
                 grp.classList.add("checked");
             } else {
-                var i = state.groups.indexOf(id);
-                if (i !== -1) { state.groups.splice(i, 1); }
+                var idx = state.groups.indexOf(id);
+                if (idx !== -1) { state.groups.splice(idx, 1); }
                 grp.classList.remove("checked");
             }
             updateCounts();
@@ -101,6 +116,24 @@
             node.parentElement.classList.toggle("open");
         });
 
+        updateCounts();
+    }
+
+    /* 快选：按资产族整组勾选；family 为 null 时全部取消 */
+    function applyGroupSelection(family) {
+        state.groups = [];
+        PC.ASSET_GROUPS.forEach(function (g) {
+            var refs = PC._groupEls[g.id];
+            if (!refs) { return; }
+            var want = (family === null) ? false : (g.family === family);
+            refs.box.checked = want;
+            if (want) {
+                state.groups.push(g.id);
+                refs.el.classList.add("checked");
+            } else {
+                refs.el.classList.remove("checked");
+            }
+        });
         updateCounts();
     }
 
@@ -125,8 +158,9 @@
                         " px · " + (props.size / 1048576).toFixed(2) + " MB";
                 });
                 $("placeholder").style.display = "none";
+                $("stageBar").classList.add("shown");
                 $("btnExport").disabled = false;
-                $("zoom").disabled = (state.fitMode !== "cover");
+                refreshStageControls();
                 $("zoom").value = String(PC.cropper.zoom);
                 updateCropInfo();
                 setStatus("已加载 " + file.name + " — 调整裁剪框后点击「导出资产…」");
@@ -134,6 +168,14 @@
         }).then(null, function (err) {
             setStatus("读取图片失败：" + PC.describe(err), true);
         });
+    }
+
+    /* 按当前模式刷新底部栏控件可用性 */
+    function refreshStageControls() {
+        var cover = (state.fitMode === "cover") && !!state.file;
+        $("zoom").disabled = !cover;
+        $("btnReset").disabled = !cover;
+        updateZoomPct();
     }
 
     /* ---------- 导出 ---------- */
@@ -188,9 +230,9 @@
     function showHelp() {
         var dlg = new Windows.UI.Popups.MessageDialog(
             "1. 点击「选择图片…」载入源图（GIF 取第一帧，忽略 EXIF 旋转）。\n" +
-            "2. 拖动移动裁剪框；滚轮或「框大小」滑杆缩放；方向键微调（Shift 加速）；双击画布或「复位」恢复最大。\n" +
+            "2. 拖动移动裁剪框；滚轮或画布底部「框大小」滑杆缩放；方向键微调（Shift 加速）；双击画布或「复位」恢复最大。\n" +
             "3. 「裁剪比例」仅给裁剪框定形；导出时每个资产按自身比例从框中心取图，一次框选可同时产出方形与宽形资产。\n" +
-            "4. 右侧勾选要生成的资产组（UWP 10 默认全选；Windows 8.1 一套可选），点击「导出资产…」选择目标项目的 images 或 Assets 文件夹。\n" +
+            "4. 右侧用「UWP 全选 / 8.1 全选 / WP8.1 全选」快选资产组，也可逐组勾选；点击「导出资产…」选择目标项目的 images 或 Assets 文件夹。\n" +
             "5. 「完整包含」模式不裁剪：整图等比缩放居中，四周填充所选底色。\n\n" +
             "导出的文件名与 Visual Studio 清单默认引用一致，可直接替换同名占位图。",
             "PictureCut 使用说明");
@@ -214,13 +256,20 @@
         $("btnOpenFolder").addEventListener("click", function () {
             if (state.lastFolder) { PC.Exporter.launchFolder(state.lastFolder); }
         });
+        $("quickSel").addEventListener("click", function (e) {
+            var btn = e.target;
+            if (!btn || btn.tagName !== "BUTTON") { return; }
+            if (btn.id === "btnNone") { applyGroupSelection(null); return; }
+            var fam = btn.getAttribute("data-family");
+            if (fam) { applyGroupSelection(fam); }
+        });
         $("selPreset").addEventListener("change", function (e) {
             cropper.setRatio(parseFloat(e.target.value) || 1);
         });
         $("selFit").addEventListener("change", function (e) {
             state.fitMode = e.target.value;
             $("bgColor").disabled = (state.fitMode !== "contain");
-            $("zoom").disabled = (state.fitMode !== "cover" || !state.file);
+            refreshStageControls();
             cropper.setMode(state.fitMode);
             updateCropInfo();
         });
