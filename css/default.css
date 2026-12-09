@@ -175,6 +175,7 @@ body {
 #groupList .tag.uwp { background: #0e639c; }
 #groupList .tag.w81 { background: #7a5c9e; }
 #groupList .tag.wp { background: #00838f; }
+#groupList .tag.wp8sl { background: #bf360c; }
 #groupList .name { font-weight: 600; margin-right: 6px; }
 #groupList .desc { color: #999999; font-size: 11px; }
 #groupList .sizes {

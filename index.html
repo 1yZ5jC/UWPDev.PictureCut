@@ -25,6 +25,13 @@
         </select>
         <input type="color" id="bgColor" value="#ffffff" title="留白底色（仅“完整包含”模式）" disabled="disabled" />
         <label class="chk" title="勾选后留白区域不填充颜色，导出的 PNG 保留透明"><input type="checkbox" id="bgTransparent" disabled="disabled" />透明</label>
+        <label for="selPad">磁贴留白</label>
+        <select id="selPad" title="仅对磁贴类资产生效（含 8.1 / WP8.1 磁贴）：内容等比缩小居中，四周保留透明安全区，系统磁贴底色透出">
+            <option value="0" selected>无</option>
+            <option value="0.75">75%</option>
+            <option value="0.6667">66%（安全区）</option>
+            <option value="0.5">50%</option>
+        </select>
         <span class="flex"></span>
         <button id="btnExport" class="accent" disabled="disabled" title="把裁剪结果批量导出为资产 PNG">导出资产…</button>
     </header>
@@ -56,6 +63,7 @@
                     <button data-family="UWP 10" title="勾选全部 UWP 10 资产组">UWP 全选</button>
                     <button data-family="8.1" title="勾选全部 Windows 8.1 资产组">8.1 全选</button>
                     <button data-family="WP 8.1" title="勾选全部 Windows Phone 8.1（WinRT）资产组">WP8.1 全选</button>
+                    <button data-family="WP8 SL" title="勾选全部 WP8 Silverlight 资产组">WP8 SL 全选</button>
                     <button id="btnNone" title="取消全部勾选">全不选</button>
                 </div>
                 <div id="groupList"></div>

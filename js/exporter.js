@@ -54,20 +54,23 @@
     function buildJobs(source, state) {
         var jobs = [];
         state.groups.forEach(function (g) {
-            var crop = null;
-            if (state.fitMode === "cover") {
-                crop = subRectForRatio(state.rect, g.ratio, source.w, source.h);
-            }
-            var key = g.ratio.toFixed(6);
             g.variants.forEach(function (v) {
-                jobs.push({ name: v.file, w: v.w, h: v.h, ratioKey: key, cropRect: crop });
+                var r = v.ratio || g.ratio;   /* 组内变体可有自己的比例（如 WP8 SL 大磁贴/启动画面） */
+                var crop = (state.fitMode === "cover")
+                    ? subRectForRatio(state.rect, r, source.w, source.h)
+                    : null;
+                jobs.push({ name: v.file, w: v.w, h: v.h, ratioKey: r.toFixed(6), cropRect: crop, paddable: !!g.paddable });
             });
             if (g.unplatable && state.unplated) {
                 g.variants.forEach(function (v) {
                     if (v.file.indexOf("targetsize-") !== -1) {
                         jobs.push({
                             name: v.file.replace(".png", "_altform-unplated.png"),
-                            w: v.w, h: v.h, ratioKey: key, cropRect: crop
+                            w: v.w, h: v.h, ratioKey: g.ratio.toFixed(6),
+                            cropRect: (state.fitMode === "cover")
+                                ? subRectForRatio(state.rect, g.ratio, source.w, source.h)
+                                : null,
+                            paddable: false
                         });
                     }
                 });
@@ -113,13 +116,31 @@
         return fp.pickSingleFolderAsync();
     }
 
-    function encodePng(folder, name, tw, th, bytes) {
+    function isJpg(name) { return name.slice(-4).toLowerCase() === ".jpg"; }
+
+    /* JPEG 无 alpha 通道：把半透明像素与底色合成后输出 */
+    function flattenAlpha(bytes, bgColor) {
+        var c = hexToRgb(bgColor);
+        var out = new Uint8Array(bytes.length);
+        for (var i = 0; i < bytes.length; i += 4) {
+            var a = bytes[i + 3] / 255;
+            out[i] = Math.round(bytes[i] * a + c.r * (1 - a));
+            out[i + 1] = Math.round(bytes[i + 1] * a + c.g * (1 - a));
+            out[i + 2] = Math.round(bytes[i + 2] * a + c.b * (1 - a));
+            out[i + 3] = 255;
+        }
+        return out;
+    }
+
+    function encodeImage(folder, name, tw, th, bytes) {
         return folder.createFileAsync(name, Windows.Storage.CreationCollisionOption.replaceExisting)
             .then(function (out) {
                 return out.openAsync(Windows.Storage.FileAccessMode.readWrite).then(function (stream) {
-                    return Imaging.BitmapEncoder.createAsync(Imaging.BitmapEncoder.pngEncoderId, stream)
-                        .then(function (encoder) {
-                            encoder.setPixelData(RGBA8, STRAIGHT, tw, th, 96, 96, bytes);
+                    return Imaging.BitmapEncoder.createAsync(
+                        isJpg(name) ? Imaging.BitmapEncoder.jpegEncoderId : Imaging.BitmapEncoder.pngEncoderId,
+                        stream
+                    ).then(function (encoder) {
+                        encoder.setPixelData(RGBA8, isJpg(name) ? Imaging.BitmapAlphaMode.ignore : STRAIGHT, tw, th, 96, 96, bytes);
                             return encoder.flushAsync().then(function () {
                                 try { stream.close(); } catch (e) { }
                                 return out;
@@ -164,15 +185,14 @@
         });
     }
 
-    /* contain 模式：把 fit 尺寸的像素行贴到目标画布中央（纯色或透明补边） */
-    function padToTarget(bytes, fw, fh, tw, th, state) {
+    /* 补边：把 fit 尺寸的像素行贴到目标画布中央；fillColor 为 null 时保留透明 */
+    function padToTarget(bytes, fw, fh, tw, th, fillColor) {
         var out = new Uint8Array(tw * th * 4);
-        if (!state.bgTransparent) {
-            var c = hexToRgb(state.bgColor);
+        if (fillColor) {
             for (var i = 0; i < out.length; i += 4) {
-                out[i] = c.r;
-                out[i + 1] = c.g;
-                out[i + 2] = c.b;
+                out[i] = fillColor.r;
+                out[i + 1] = fillColor.g;
+                out[i + 2] = fillColor.b;
                 out[i + 3] = 255;
             }
         }
@@ -209,17 +229,28 @@
                         g.jobs.forEach(function (job) {
                             q = q.then(function () {
                                 onProgress({ done: done, total: jobs.length, name: job.name });
-                                var fw, fh;
+                                var fw, fh, fillColor;
                                 if (g.crop) {
-                                    fw = job.w; fh = job.h;   /* cover：裁剪区已是目标比例，直接缩放 */
+                                    /* cover：裁剪区已是目标比例；磁贴类可缩小居中，四周留透明安全区 */
+                                    if (job.paddable && state.tilePadding > 0) {
+                                        fw = Math.max(1, Math.round(job.w * state.tilePadding));
+                                        fh = Math.max(1, Math.round(job.h * state.tilePadding));
+                                    } else {
+                                        fw = job.w; fh = job.h;
+                                    }
+                                    fillColor = null;   /* 磁贴留白始终透明，由系统磁贴底色（BackgroundColor）透出 */
                                 } else {
                                     var s = Math.min(job.w / source.w, job.h / source.h);
                                     fw = Math.max(1, Math.round(source.w * s));
                                     fh = Math.max(1, Math.round(source.h * s));
+                                    fillColor = state.bgTransparent ? null : hexToRgb(state.bgColor);
                                 }
                                 return scaler.scale(fw, fh).then(function (bytes) {
-                                    var out = g.crop ? bytes : padToTarget(bytes, fw, fh, job.w, job.h, state);
-                                    return encodePng(folder, job.name, job.w, job.h, out);
+                                    var out = (fw === job.w && fh === job.h && !fillColor)
+                                        ? bytes
+                                        : padToTarget(bytes, fw, fh, job.w, job.h, fillColor);
+                                    if (isJpg(job.name)) { out = flattenAlpha(out, state.bgColor); }
+                                    return encodeImage(folder, job.name, job.w, job.h, out);
                                 });
                             }).then(function () {
                                 done++;

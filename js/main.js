@@ -9,14 +9,15 @@
         fitMode: "cover",
         bgColor: "#ffffff",
         bgTransparent: false,
+        tilePadding: 0,
         unplated: false,
         groups: [],          /* 选中的资产组 id */
         lastFolder: null,
         exporting: false
     };
 
-    var TAG_CLASS = { "UWP 10": "uwp", "8.1": "w81", "WP 8.1": "wp" };
-    var TAG_TEXT = { "UWP 10": "UWP", "8.1": "8.1", "WP 8.1": "WP" };
+    var TAG_CLASS = { "UWP 10": "uwp", "8.1": "w81", "WP 8.1": "wp", "WP8 SL": "wp8sl" };
+    var TAG_TEXT = { "UWP 10": "UWP", "8.1": "8.1", "WP 8.1": "WP", "WP8 SL": "SL" };
 
     function $(id) { return document.getElementById(id); }
 
@@ -59,7 +60,8 @@
                 (state.bgTransparent ? "透明" : state.bgColor);
         } else {
             $("cropInfo").textContent = "裁剪框 " + c.rect.x + "," + c.rect.y + " " + c.rect.w + "×" + c.rect.h +
-                " px — 各资产按自身比例从框中心取图";
+                " px — 各资产按自身比例从框中心取图" +
+                (state.tilePadding > 0 ? " · 磁贴留白 " + Math.round(state.tilePadding * 100) + "%" : "");
         }
         updateZoomPct();
     }
@@ -199,6 +201,7 @@
             fitMode: state.fitMode,
             bgColor: state.bgColor,
             bgTransparent: state.bgTransparent,
+            tilePadding: state.tilePadding,
             groups: groups,
             unplated: state.unplated
         };
@@ -243,7 +246,7 @@
         var dlg = new Windows.UI.Popups.MessageDialog(
             "1. 点击「选择图片…」载入源图（GIF 取第一帧，忽略 EXIF 旋转）。\n" +
             "2. 拖动移动裁剪框；滚轮或画布底部「框大小」滑杆缩放；方向键微调（Shift 加速）；双击画布或「复位」恢复最大。\n" +
-            "3. 「裁剪比例」仅给裁剪框定形；导出时每个资产按自身比例从框中心取图，一次框选可同时产出方形与宽形资产。\n" +
+            "3. 「裁剪比例」仅给裁剪框定形；导出时每个资产按自身比例从框中心取图；磁贴类资产可用「磁贴留白」加透明安全区（微软推荐约 2/3）。\n" +
             "4. 右侧用「UWP 全选 / 8.1 全选 / WP8.1 全选」快选资产组，也可逐组勾选；点击「导出资产…」选择目标项目的 images 或 Assets 文件夹。\n" +
             "5. 「完整包含」模式不裁剪：整图等比缩放居中，四周填充所选底色（可勾选「透明」保留透明留白）。\n\n" +
             "导出的文件名与 Visual Studio 清单默认引用一致，可直接替换同名占位图。",
@@ -282,6 +285,7 @@
             state.fitMode = e.target.value;
             $("bgColor").disabled = (state.fitMode !== "contain") || state.bgTransparent;
             $("bgTransparent").disabled = (state.fitMode !== "contain");
+            $("selPad").disabled = (state.fitMode === "contain");   /* 留白仅作用于裁剪填充模式 */
             refreshStageControls();
             cropper.setMode(state.fitMode);
             updateCropInfo();
@@ -301,6 +305,10 @@
         $("chkUnplated").addEventListener("change", function (e) {
             state.unplated = e.target.checked;
             updateCounts();
+        });
+        $("selPad").addEventListener("change", function (e) {
+            state.tilePadding = parseFloat(e.target.value) || 0;
+            updateCropInfo();
         });
 
         document.addEventListener("keydown", function (e) {

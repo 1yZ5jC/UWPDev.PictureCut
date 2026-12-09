@@ -25,6 +25,12 @@
 「完整包含」模式：不裁剪，整图等比缩放居中，四周以所选底色填充；勾选「透明」则留白区域保持透明
 （输出 PNG 带 alpha 通道，适合本身已带留白或需要叠加合成的素材）。
 
+**磁贴安全区（透明留白）**：新版 Visual Studio 资产生成器会为磁贴加入透明边框使磁贴更美观。
+本工具在「磁贴留白」中选择比例（66% = 微软推荐安全区，内容占磁贴约 2/3；也可选 75% / 50%）后，
+磁贴类资产（Square150x150 / Wide310x150 / Square71x71 / Square310x310 及 8.1、WP8.1 的方形与宽磁贴）
+导出时内容等比缩小居中，四周保留透明边，系统磁贴底色（清单 BackgroundColor）透出。
+Square44x44 图标、BadgeLogo、StoreLogo、启动画面始终全幅输出，不受此项影响。
+
 ## 导出的资产规格
 
 ### UWP 10（前 6 组默认勾选，共 35 个文件）
@@ -70,6 +76,19 @@ WP8.1 手机以 **scale-240** 为主；资产名与 8.1 桌面相同，其中 sc
 其资产集不同——`ApplicationIcon.png` 100×100、磁贴 Small 159×159 / Medium 336×336 / Large 691×336、
 启动画面为竖版 `SplashScreenImage.jpg` 720×1280。如确有需要可后续再添加。
 
+### Windows Phone 8 Silverlight（可选，单尺寸文件，含 JPG 启动画面）
+| 文件 | 尺寸 | 说明 |
+|---|---|---|
+| ApplicationIcon.png | 100×100 | 应用列表图标 |
+| FlipCycleTileSmall.png | 159×159 | 翻转磁贴·小 |
+| FlipCycleTileMedium.png | 336×336 | 翻转磁贴·中 |
+| FlipCycleTileLarge.png | 691×336 | 翻转磁贴·大 |
+| SplashScreenImage.jpg | 720×1280 | 启动画面（竖版 JPG；透明像素自动与底色合成） |
+
+WP8 Silverlight 清单引用**单尺寸**文件（无 scale 修饰符）。导出后请把 `FlipCycleTile*.png`
+放入项目的 `Assets\Tiles\` 文件夹；`ApplicationIcon.png` 与 `SplashScreenImage.jpg`
+按项目模板位置放项目根或 `Assets\`，文件名保持一致即可。
+
 ## 代码结构
 | 文件 | 职责 |
 |---|---|
@@ -77,7 +96,7 @@ WP8.1 手机以 **scale-240** 为主；资产名与 8.1 桌面相同，其中 sc
 | `css/default.css` | 样式（深色主题） |
 | `js/asset-definitions.js` | 资产规格表：基准尺寸、比例、缩放因子、输出文件名 |
 | `js/cropper.js` | 画布裁剪器：平移 / 缩放 / 等比裁剪框 / 三分线 |
-| `js/exporter.js` | 导出管线：WinRT 解码源图 → BitmapTransform 原生裁剪/缩放（Fant，不经画布）→ BitmapEncoder 编码 PNG（同名去重） |
+| `js/exporter.js` | 导出管线：WinRT 解码源图 → BitmapTransform 原生裁剪/缩放（Fant，不经画布）→ BitmapEncoder 编码 PNG/JPG（同名去重、磁贴安全区补边） |
 | `js/main.js` | 应用入口与界面逻辑（无 WinJS 依赖，纯 HTML/JS + WinRT） |
 
 ## 注意事项

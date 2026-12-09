@@ -38,13 +38,13 @@
         },
         {
             id: "uwp-square150", family: "UWP 10", name: "Square150x150Logo",
-            desc: "中等磁贴", def: true,
+            desc: "中等磁贴", def: true, paddable: true,
             ratio: 1, baseW: 150, baseH: 150,
             variants: buildVariants("Square150x150Logo", 150, 150, UWP_SCALES)
         },
         {
             id: "uwp-wide", family: "UWP 10", name: "Wide310x150Logo",
-            desc: "宽磁贴", def: true,
+            desc: "宽磁贴", def: true, paddable: true,
             ratio: 310 / 150, baseW: 310, baseH: 150,
             variants: buildVariants("Wide310x150Logo", 310, 150, UWP_SCALES)
         },
@@ -68,19 +68,19 @@
         },
         {
             id: "uwp-square71", family: "UWP 10", name: "Square71x71Logo",
-            desc: "小磁贴（可选，需在清单中引用）", def: false,
+            desc: "小磁贴（可选，需在清单中引用）", def: false, paddable: true,
             ratio: 1, baseW: 71, baseH: 71,
             variants: buildVariants("Square71x71Logo", 71, 71, UWP_SCALES)
         },
         {
             id: "uwp-square310", family: "UWP 10", name: "Square310x310Logo",
-            desc: "大磁贴（可选，需在清单中引用）", def: false,
+            desc: "大磁贴（可选，需在清单中引用）", def: false, paddable: true,
             ratio: 1, baseW: 310, baseH: 310,
             variants: buildVariants("Square310x310Logo", 310, 310, UWP_SCALES)
         },
         {
             id: "w81-logo", family: "8.1", name: "Logo",
-            desc: "8.1 方形徽标", def: false,
+            desc: "8.1 方形徽标（磁贴）", def: false, paddable: true,
             ratio: 1, baseW: 150, baseH: 150,
             variants: buildVariants("Logo", 150, 150, W81_SCALES)
         },
@@ -92,7 +92,7 @@
         },
         {
             id: "w81-widelogo", family: "8.1", name: "WideLogo",
-            desc: "8.1 宽徽标", def: false,
+            desc: "8.1 宽徽标（磁贴）", def: false, paddable: true,
             ratio: 310 / 150, baseW: 310, baseH: 150,
             variants: buildVariants("WideLogo", 310, 150, W81_SCALES)
         },
@@ -116,7 +116,7 @@
         },
         {
             id: "wp81-logo", family: "WP 8.1", name: "Logo",
-            desc: "WP8.1 手机方形磁贴（scale-240）", def: false,
+            desc: "WP8.1 手机方形磁贴（scale-240）", def: false, paddable: true,
             ratio: 1, baseW: 150, baseH: 150,
             variants: buildVariants("Logo", 150, 150, WP81_SCALES)
         },
@@ -128,7 +128,7 @@
         },
         {
             id: "wp81-widelogo", family: "WP 8.1", name: "WideLogo",
-            desc: "WP8.1 手机宽磁贴", def: false,
+            desc: "WP8.1 手机宽磁贴", def: false, paddable: true,
             ratio: 310 / 150, baseW: 310, baseH: 150,
             variants: buildVariants("WideLogo", 310, 150, WP81_SCALES)
         },
@@ -149,6 +149,25 @@
             desc: "WP8.1 锁屏徽章", def: false,
             ratio: 1, baseW: 24, baseH: 24,
             variants: buildVariants("BadgeLogo", 24, 24, WP81_SCALES)
+        },
+        /* WP8 Silverlight（WMAppManifest）：单尺寸文件，无 scale 修饰符；
+         * 组内各文件比例不同，variants 用 ratio 字段单独标注（导出按变体比例取中心子框）。 */
+        {
+            id: "wp8sl-appicon", family: "WP8 SL", name: "ApplicationIcon",
+            desc: "应用列表图标（单尺寸）", def: false,
+            ratio: 1, baseW: 100, baseH: 100,
+            variants: [{ file: "ApplicationIcon.png", w: 100, h: 100 }]
+        },
+        {
+            id: "wp8sl-tiles", family: "WP8 SL", name: "FlipCycleTile*",
+            desc: "翻转磁贴 小/中/大 + 启动画面（单尺寸）", def: false,
+            ratio: 1, baseW: 159, baseH: 159,
+            variants: [
+                { file: "FlipCycleTileSmall.png", w: 159, h: 159 },
+                { file: "FlipCycleTileMedium.png", w: 336, h: 336 },
+                { file: "FlipCycleTileLarge.png", w: 691, h: 336, ratio: 691 / 336 },
+                { file: "SplashScreenImage.jpg", w: 720, h: 1280, ratio: 720 / 1280 }
+            ]
         }
     ];
 
