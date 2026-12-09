@@ -67,7 +67,8 @@
             $("cropInfo").textContent = "裁剪框 " + c.rect.x + "," + c.rect.y + " " + c.rect.w + "×" + c.rect.h +
                 " px — 各资产按自身比例从框中心取图" +
                 ((state.padH < 1 || state.padV < 1)
-                    ? " · 留白 左右 " + Math.round(state.padH * 100) + "% / 上下 " + Math.round(state.padV * 100) + "%"
+                    ? " · 留白 左右 " + Math.round(state.padH * 100) + "% / 上下 " + Math.round(state.padV * 100) + "%（" +
+                      (state.bgTransparent ? "透明" : state.bgColor) + "）"
                     : "");
         }
         updateZoomPct();
@@ -254,7 +255,7 @@
         var dlg = new Windows.UI.Popups.MessageDialog(
             "1. 点击「选择图片…」载入源图（GIF 取第一帧，忽略 EXIF 旋转）。\n" +
             "2. 拖动移动裁剪框；滚轮或画布底部「框大小」滑杆缩放；方向键微调（Shift 加速）；双击画布或「复位」恢复最大。\n" +
-            "3. 「裁剪比例」仅给裁剪框定形；导出时每个资产按自身比例从框中心取图；磁贴类资产可用「磁贴留白」加透明安全区（微软推荐约 2/3）。\n" +
+            "3. 「裁剪比例」仅给裁剪框定形；导出时每个资产按自身比例从框中心取图；「留白」可为全部资产加安全区（填充可选透明或底色）。\n" +
             "4. 右侧用「UWP 全选 / 8.1 全选 / WP8.1 全选 / WP8 SL 全选」快选资产组，也可逐组勾选；点击「导出资产…」选择目标项目的 images 或 Assets 文件夹。\n" +
             "5. 「完整包含」模式不裁剪：整图等比缩放居中，四周填充所选底色（可勾选「透明」）；「留白」比例在此模式下对所有资产生效。\n\n" +
             "导出的文件名与 Visual Studio 清单默认引用一致，可直接替换同名占位图。",
@@ -291,8 +292,7 @@
         });
         $("selFit").addEventListener("change", function (e) {
             state.fitMode = e.target.value;
-            $("bgColor").disabled = (state.fitMode !== "contain") || state.bgTransparent;
-            $("bgTransparent").disabled = (state.fitMode !== "contain");
+            $("bgColor").disabled = state.bgTransparent;
             refreshStageControls();
             cropper.setMode(state.fitMode);
             updateCropInfo();
@@ -303,7 +303,7 @@
         });
         $("bgTransparent").addEventListener("change", function (e) {
             state.bgTransparent = e.target.checked;
-            $("bgColor").disabled = (state.fitMode !== "contain") || state.bgTransparent;
+            $("bgColor").disabled = state.bgTransparent;
             updateCropInfo();
         });
         $("zoom").addEventListener("input", function (e) {

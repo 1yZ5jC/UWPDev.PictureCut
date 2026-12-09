@@ -23,10 +23,10 @@
             <option value="cover" selected>裁剪填充</option>
             <option value="contain">完整包含（留白）</option>
         </select>
-        <input type="color" id="bgColor" value="#ffffff" title="留白底色（仅“完整包含”模式）" disabled="disabled" />
-        <label class="chk" title="勾选后留白区域不填充颜色，导出的 PNG 保留透明"><input type="checkbox" id="bgTransparent" disabled="disabled" />透明</label>
+        <input type="color" id="bgColor" value="#ffffff" title="留白填充底色（“完整包含”的四周留白；“裁剪填充”的安全区留白）" />
+        <label class="chk" title="勾选后留白区域不填充颜色，导出的 PNG 保留透明"><input type="checkbox" id="bgTransparent" />透明</label>
         <label for="selPadH">留白 左右</label>
-        <select id="selPadH" title="水平（左右）安全区：内容占比。裁剪填充模式仅对磁贴类资产生效；完整包含模式对所有资产生效。内容在安全区内等比缩放，不变形">
+        <select id="selPadH" title="水平（左右）安全区：内容占比，对所有资产、两种导出模式生效；内容在安全区内等比缩放，不变形">
             <option value="1" selected>无</option>
             <option value="0.75">75%</option>
             <option value="0.6667">66%（安全区）</option>

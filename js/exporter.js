@@ -231,8 +231,8 @@
                                 onProgress({ done: done, total: jobs.length, name: job.name });
                                 var fw, fh, fillColor;
                                 if (g.crop) {
-                                    /* cover：裁剪区已是目标比例；磁贴类可缩小居中，四周留透明安全区 */
-                                    if (job.paddable && (state.padH < 1 || state.padV < 1)) {
+                                    /* cover：留白对全部资产生效；填充=透明或底色（与完整包含一致） */
+                                    if (state.padH < 1 || state.padV < 1) {
                                         /* 独立的水平/垂直安全区：内容在安全区内等比缩放，不变形 */
                                         var iw = Math.max(1, Math.round(job.w * state.padH));
                                         var ih = Math.max(1, Math.round(job.h * state.padV));
@@ -242,7 +242,7 @@
                                     } else {
                                         fw = job.w; fh = job.h;
                                     }
-                                    fillColor = null;   /* 磁贴留白始终透明，由系统磁贴底色（BackgroundColor）透出 */
+                                    fillColor = state.bgTransparent ? null : hexToRgb(state.bgColor);
                                 } else {
                                     /* contain：整图适配；安全区比例先缩小适配盒（此模式对所有资产生效） */
                                     var bw = (state.padH < 1) ? Math.max(1, Math.round(job.w * state.padH)) : job.w;
