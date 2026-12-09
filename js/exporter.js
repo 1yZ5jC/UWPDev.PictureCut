@@ -232,9 +232,13 @@
                                 var fw, fh, fillColor;
                                 if (g.crop) {
                                     /* cover：裁剪区已是目标比例；磁贴类可缩小居中，四周留透明安全区 */
-                                    if (job.paddable && state.tilePadding > 0) {
-                                        fw = Math.max(1, Math.round(job.w * state.tilePadding));
-                                        fh = Math.max(1, Math.round(job.h * state.tilePadding));
+                                    if (job.paddable && (state.padH < 1 || state.padV < 1)) {
+                                        /* 独立的水平/垂直安全区：内容在安全区内等比缩放，不变形 */
+                                        var iw = Math.max(1, Math.round(job.w * state.padH));
+                                        var ih = Math.max(1, Math.round(job.h * state.padV));
+                                        var ps = Math.min(iw / g.crop.w, ih / g.crop.h);
+                                        fw = Math.max(1, Math.round(g.crop.w * ps));
+                                        fh = Math.max(1, Math.round(g.crop.h * ps));
                                     } else {
                                         fw = job.w; fh = job.h;
                                     }

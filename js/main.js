@@ -9,7 +9,8 @@
         fitMode: "cover",
         bgColor: "#ffffff",
         bgTransparent: false,
-        tilePadding: 0,
+        padH: 1,
+        padV: 1,
         unplated: false,
         groups: [],          /* 选中的资产组 id */
         lastFolder: null,
@@ -43,13 +44,14 @@
         var slider = $("zoom");
         if (!state.file || state.fitMode !== "cover") {
             el.textContent = "—";
-            slider.style.backgroundImage = "none";
+            slider.style.backgroundImage =
+                "linear-gradient(to right, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.22) 100%)";
             return;
         }
         var p = Math.round(PC.cropper.zoom * 100);
         el.textContent = p + "%";
         slider.style.backgroundImage =
-            "linear-gradient(to right, #2196f3 0%, #2196f3 " + p + "%, #3a3a3a " + p + "%)";
+            "linear-gradient(to right, #007acc 0%, #007acc " + p + "%, rgba(255,255,255,0.22) " + p + "%)";
     }
 
     function updateCropInfo() {
@@ -61,7 +63,9 @@
         } else {
             $("cropInfo").textContent = "裁剪框 " + c.rect.x + "," + c.rect.y + " " + c.rect.w + "×" + c.rect.h +
                 " px — 各资产按自身比例从框中心取图" +
-                (state.tilePadding > 0 ? " · 磁贴留白 " + Math.round(state.tilePadding * 100) + "%" : "");
+                ((state.padH < 1 || state.padV < 1)
+                    ? " · 磁贴留白 左右 " + Math.round(state.padH * 100) + "% / 上下 " + Math.round(state.padV * 100) + "%"
+                    : "");
         }
         updateZoomPct();
     }
@@ -201,7 +205,8 @@
             fitMode: state.fitMode,
             bgColor: state.bgColor,
             bgTransparent: state.bgTransparent,
-            tilePadding: state.tilePadding,
+            padH: state.padH,
+            padV: state.padV,
             groups: groups,
             unplated: state.unplated
         };
@@ -285,7 +290,8 @@
             state.fitMode = e.target.value;
             $("bgColor").disabled = (state.fitMode !== "contain") || state.bgTransparent;
             $("bgTransparent").disabled = (state.fitMode !== "contain");
-            $("selPad").disabled = (state.fitMode === "contain");   /* 留白仅作用于裁剪填充模式 */
+            $("selPadH").disabled = (state.fitMode === "contain");   /* 留白仅作用于裁剪填充模式 */
+            $("selPadV").disabled = (state.fitMode === "contain");
             refreshStageControls();
             cropper.setMode(state.fitMode);
             updateCropInfo();
@@ -306,8 +312,12 @@
             state.unplated = e.target.checked;
             updateCounts();
         });
-        $("selPad").addEventListener("change", function (e) {
-            state.tilePadding = parseFloat(e.target.value) || 0;
+        $("selPadH").addEventListener("change", function (e) {
+            state.padH = parseFloat(e.target.value) || 1;
+            updateCropInfo();
+        });
+        $("selPadV").addEventListener("change", function (e) {
+            state.padV = parseFloat(e.target.value) || 1;
             updateCropInfo();
         });
 

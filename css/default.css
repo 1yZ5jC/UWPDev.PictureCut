@@ -88,26 +88,26 @@ body {
     appearance: none;
     width: 260px;
     height: 22px;
-    background-color: #3a3a3a;
+    background-color: transparent;
     background-repeat: no-repeat;
-    background-size: 100% 8px;   /* 轨道带垂直居中 */
+    background-size: 100% 4px;   /* UWP 细轨道带，垂直居中 */
     background-position: 0 center;
-    border-radius: 4px;
     border: none;
+    border-radius: 2px;
     vertical-align: middle;
 }
 #stageBar input[type=range]::-webkit-slider-thumb {
     -webkit-appearance: none;
     appearance: none;
-    width: 16px;
-    height: 22px;
-    border-radius: 3px;
-    background: #ffc107;
-    border: 1px solid #6d4c00;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #ffffff;
+    border: 2px solid #007acc;   /* UWP 强调色圆形滑块 */
     cursor: pointer;
 }
-#stageBar input[type=range]:hover::-webkit-slider-thumb { background: #ffd54f; }
-#stageBar input[type=range]:disabled::-webkit-slider-thumb { background: #777777; cursor: default; }
+#stageBar input[type=range]:hover::-webkit-slider-thumb { border-color: #30b2ff; }
+#stageBar input[type=range]:disabled::-webkit-slider-thumb { background: #9a9a9a; border-color: #666666; cursor: default; }
 #stageBar input:disabled { opacity: 0.4; }
 #stageBar button {
     background: #3c3c3c; color: #e8e8e8; border: 1px solid #555;
@@ -149,8 +149,8 @@ body {
 #quickSel { margin-bottom: 8px; }
 #quickSel button {
     background: #3c3c3c; color: #e8e8e8; border: 1px solid #555;
-    padding: 3px 10px; font-size: 11px; font-family: inherit;
-    cursor: pointer; border-radius: 10px; margin-right: 6px;
+    padding: 4px 11px; font-size: 11px; font-family: inherit;
+    cursor: pointer; border-radius: 10px; margin: 0 6px 7px 0;
 }
 #quickSel button:hover { background: #4a4a4a; border-color: #777; }
 
