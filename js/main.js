@@ -38,8 +38,16 @@
 
     function updateZoomPct() {
         var el = $("zoomPct");
-        if (!state.file || state.fitMode !== "cover") { el.textContent = "—"; return; }
-        el.textContent = Math.round(PC.cropper.zoom * 100) + "%";
+        var slider = $("zoom");
+        if (!state.file || state.fitMode !== "cover") {
+            el.textContent = "—";
+            slider.style.backgroundImage = "none";
+            return;
+        }
+        var p = Math.round(PC.cropper.zoom * 100);
+        el.textContent = p + "%";
+        slider.style.backgroundImage =
+            "linear-gradient(to right, #2196f3 0%, #2196f3 " + p + "%, #3a3a3a " + p + "%)";
     }
 
     function updateCropInfo() {

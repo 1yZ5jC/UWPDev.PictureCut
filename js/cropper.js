@@ -71,6 +71,7 @@
         if (!this.img) { return; }
         this.zoom = 1;
         this._initRect();
+        this.render();
         this._emit();
     };
 
