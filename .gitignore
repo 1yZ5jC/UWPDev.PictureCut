@@ -1,0 +1,24 @@
+# ===== Visual Studio 2015 / UWP（JavaScript）=====
+# 用户特定文件与构建产物
+.vs/
+bin/
+bld/
+obj/
+*.user
+*.suo
+*.userprefs
+
+# 应用包输出
+AppPackages/
+BundleArtifacts/
+*.appx
+*.appxbundle
+*.appxupload
+*.msix
+*.msixbundle
+
+# 日志与系统文件
+msbuild.log
+*.log
+Thumbs.db
+Desktop.ini

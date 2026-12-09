@@ -1,0 +1,67 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
+    <meta charset="utf-8" />
+    <title>PictureCut — VS 可见资产裁剪</title>
+    <link href="css/default.css" rel="stylesheet" />
+</head>
+<body>
+    <header id="toolbar">
+        <span id="brand">PictureCut</span>
+        <button id="btnPick" class="primary" title="选择一张源图片（PNG / JPG / BMP / GIF / TIFF）">选择图片…</button>
+        <span class="sep"></span>
+        <label for="selPreset">裁剪比例</label>
+        <select id="selPreset" title="裁剪框形状；导出时各资产按自身比例从框中心取图">
+            <option value="1" selected>1:1（方形）</option>
+            <option value="2.066667">31:15（宽磁贴/启动画面）</option>
+            <option value="1.333333">4:3</option>
+            <option value="1.777778">16:9</option>
+        </select>
+        <label for="selFit">导出模式</label>
+        <select id="selFit" title="裁剪填充：只取裁剪框内像素；完整包含：整图缩放并填充底色">
+            <option value="cover" selected>裁剪填充</option>
+            <option value="contain">完整包含（留白）</option>
+        </select>
+        <input type="color" id="bgColor" value="#ffffff" title="留白底色（仅“完整包含”模式）" disabled="disabled" />
+        <span class="sep"></span>
+        <label for="zoom">框大小</label>
+        <input type="range" id="zoom" min="0.02" max="1" step="0.005" value="1" disabled="disabled" />
+        <button id="btnReset" title="裁剪框恢复最大（双击画布同效）">复位</button>
+        <span class="flex"></span>
+        <button id="btnExport" class="accent" disabled="disabled" title="把裁剪结果批量导出为资产 PNG">导出资产…</button>
+    </header>
+
+    <main id="main">
+        <section id="stage">
+            <canvas id="canvas"></canvas>
+            <div id="placeholder">
+                <p>① 点击「选择图片…」载入一张源图片</p>
+                <p class="dim">拖动移动裁剪框 · 滚轮/滑杆缩放 · 方向键微调（Shift 加速）· 双击复位 · F1 帮助</p>
+            </div>
+            <div id="cropInfo"></div>
+        </section>
+        <aside id="panel">
+            <section>
+                <h2>源图片</h2>
+                <div id="srcInfo" class="muted">尚未选择图片</div>
+            </section>
+            <section>
+                <h2>导出目标 <span id="groupCount" class="muted"></span></h2>
+                <div id="groupList"></div>
+            </section>
+            <section>
+                <h2>导出结果 <button id="btnOpenFolder" class="link">在资源管理器中打开</button></h2>
+                <div id="outList" class="muted">等待导出…</div>
+            </section>
+        </aside>
+    </main>
+
+    <footer id="statusbar"><span id="status">就绪 — 请先选择图片</span></footer>
+
+    <script src="js/asset-definitions.js"></script>
+    <script src="js/cropper.js"></script>
+    <script src="js/exporter.js"></script>
+    <script src="js/main.js"></script>
+</body>
+</html>

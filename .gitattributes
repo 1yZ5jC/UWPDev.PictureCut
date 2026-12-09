@@ -1,0 +1,17 @@
+# 默认：文本文件自动规范化（仓库内 LF，检出按下列规则）
+* text=auto
+
+# 二进制文件不做任何转换
+*.png binary
+*.ico binary
+*.ttf binary
+*.pfx binary
+
+# Windows 文本文件保持 CRLF
+*.sln text eol=crlf
+*.jsproj text eol=crlf
+*.appxmanifest text eol=crlf
+*.html text eol=crlf
+*.css text eol=crlf
+*.js text eol=crlf
+*.md text eol=crlf
