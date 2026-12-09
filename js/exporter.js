@@ -1,7 +1,11 @@
-/* PictureCut — 导出管线
- * 流程：FolderPicker 选目标目录 → 按资产组生成任务（同一比例只裁剪一次）→
- * Canvas 逐级减半高质量缩放 → WinRT BitmapEncoder 编码 PNG（SetPixelData 写入）。
- * 源图统一由 BitmapDecoder 解码为像素画布（忽略 EXIF 旋转），保证显示与导出坐标系一致。
+/* PictureCut — 导出管线（v2：WinRT 原生缩放，不经 Canvas）
+ * 流程：FolderPicker 选目标目录 → 按资产组生成任务（同比例共享一次原生裁剪）→
+ *   1) BitmapDecoder.GetPixelDataAsync(bounds) 原生裁剪（只解码裁剪区域）
+ *   2) 裁剪像素写入内存 PNG 流，再次解码
+ *   3) BitmapTransform(ScaledWidth/Height, Fant/Cubic) 原生缩放
+ *   4) contain 模式按需补边（纯色或透明）→ BitmapEncoder 编码 PNG
+ * 旧版经 Canvas 缩放，在超大尺寸下受旧 Edge 画布渲染怪癖影响会出现内容偏移/边缘重复，
+ * 且受画布尺寸上限约束；原生管线无此问题，缩放质量（Fant）也更佳。
  */
 (function () {
     "use strict";
@@ -9,6 +13,7 @@
     var PC = window.PC = window.PC || {};
 
     var Imaging = Windows.Graphics.Imaging;
+    var Streams = Windows.Storage.Streams;
     var RGBA8 = Imaging.BitmapPixelFormat.rgba8;
     var STRAIGHT = Imaging.BitmapAlphaMode.straight;
     var IGNORE_EXIF = Imaging.ExifOrientationMode.ignoreExifOrientation;
@@ -45,82 +50,6 @@
         return { r: (v >> 16) & 255, g: (v >> 8) & 255, b: v & 255 };
     }
 
-    /* 逐级减半缩放，避免一次大幅缩小造成锯齿 */
-    function stepDown(src, dw, dh) {
-        var cur = src;
-        while (cur.width > dw * 2 && cur.height > dh * 2) {
-            var half = document.createElement("canvas");
-            half.width = Math.max(1, Math.floor(cur.width / 2));
-            half.height = Math.max(1, Math.floor(cur.height / 2));
-            var hc = half.getContext("2d");
-            hc.imageSmoothingEnabled = true;
-            hc.drawImage(cur, 0, 0, half.width, half.height);
-            cur = half;
-        }
-        return cur;
-    }
-
-    function makeCropCanvas(source, crop) {
-        var cv = document.createElement("canvas");
-        cv.width = crop.w;
-        cv.height = crop.h;
-        var ctx = cv.getContext("2d");
-        ctx.imageSmoothingEnabled = true;
-        ctx.drawImage(source.canvas, crop.x, crop.y, crop.w, crop.h, 0, 0, crop.w, crop.h);
-        return cv;
-    }
-
-    function encodePng(folder, name, tw, th, bytes) {
-        return folder.createFileAsync(name, Windows.Storage.CreationCollisionOption.replaceExisting)
-            .then(function (out) {
-                return out.openAsync(Windows.Storage.FileAccessMode.readWrite).then(function (stream) {
-                    return Imaging.BitmapEncoder.createAsync(Imaging.BitmapEncoder.pngEncoderId, stream)
-                        .then(function (encoder) {
-                            encoder.setPixelData(RGBA8, STRAIGHT, tw, th, 96, 96, bytes);
-                            return encoder.flushAsync().then(function () {
-                                try { stream.close(); } catch (e) { }
-                                return out;
-                            }, function (err) {
-                                try { stream.close(); } catch (e) { }
-                                throw err;
-                            });
-                        });
-                });
-            });
-    }
-
-    /* 解码源图为像素画布（忽略 EXIF 旋转，转换到 sRGB） */
-    function decodeSource(file) {
-        return file.openAsync(Windows.Storage.FileAccessMode.read).then(function (stream) {
-            var finish = function (v) { try { stream.close(); } catch (e) { } return v; };
-            var fail = function (err) { try { stream.close(); } catch (e) { } throw err; };
-            return Imaging.BitmapDecoder.createAsync(stream).then(function (decoder) {
-                var w = decoder.pixelWidth;
-                var h = decoder.pixelHeight;
-                return decoder.getPixelDataAsync(
-                    RGBA8, STRAIGHT, new Imaging.BitmapTransform(), IGNORE_EXIF, SRGB
-                ).then(function (pd) {
-                    var bytes = new Uint8ClampedArray(pd.detachPixelData());
-                    var cv = document.createElement("canvas");
-                    cv.width = w;
-                    cv.height = h;
-                    var ctx = cv.getContext("2d");
-                    var imgData = ctx.createImageData(w, h);
-                    imgData.data.set(bytes);
-                    ctx.putImageData(imgData, 0, 0);
-                    return finish({ canvas: cv, w: w, h: h });
-                }, fail);
-            }, fail);
-        });
-    }
-
-    function pickFolder() {
-        var fp = new Windows.Storage.Pickers.FolderPicker();
-        fp.suggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.picturesLibrary;
-        fp.fileTypeFilter.replaceAll(["*"]);
-        return fp.pickSingleFolderAsync();
-    }
-
     /* 生成导出任务；cover 模式下按组比例计算中心子框，同比例任务共享一次裁剪 */
     function buildJobs(source, state) {
         var jobs = [];
@@ -153,34 +82,106 @@
         return unique;
     }
 
-    function encodeVariant(src, job, state, source, folder) {
-        var tw = job.w;
-        var th = job.h;
-        var cv = document.createElement("canvas");
-        cv.width = tw;
-        cv.height = th;
-        var ctx = cv.getContext("2d");
-        ctx.imageSmoothingEnabled = true;
+    /* 解码源图：显示用画布 + 保留打开的流/解码器供原生导出使用（EXIF 忽略，转 sRGB） */
+    function decodeSource(file) {
+        return file.openAsync(Windows.Storage.FileAccessMode.read).then(function (stream) {
+            var fail = function (err) { try { stream.close(); } catch (e) { } throw err; };
+            return Imaging.BitmapDecoder.createAsync(stream).then(function (decoder) {
+                var w = decoder.pixelWidth;
+                var h = decoder.pixelHeight;
+                return decoder.getPixelDataAsync(
+                    RGBA8, STRAIGHT, new Imaging.BitmapTransform(), IGNORE_EXIF, SRGB
+                ).then(function (pd) {
+                    var bytes = new Uint8ClampedArray(pd.detachPixelData());
+                    var cv = document.createElement("canvas");
+                    cv.width = w;
+                    cv.height = h;
+                    var ctx = cv.getContext("2d");
+                    var imgData = ctx.createImageData(w, h);
+                    imgData.data.set(bytes);
+                    ctx.putImageData(imgData, 0, 0);
+                    return { canvas: cv, w: w, h: h, stream: stream, decoder: decoder };
+                }, fail);
+            }, fail);
+        });
+    }
 
-        if (state.fitMode === "contain") {
-            /* 完整包含：整图等比缩放居中；底色可选纯色或透明（PNG 保留 alpha） */
-            if (!state.bgTransparent) {
-                var c = hexToRgb(state.bgColor);
-                ctx.fillStyle = "rgb(" + c.r + "," + c.g + "," + c.b + ")";
-                ctx.fillRect(0, 0, tw, th);
+    function pickFolder() {
+        var fp = new Windows.Storage.Pickers.FolderPicker();
+        fp.suggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.picturesLibrary;
+        fp.fileTypeFilter.replaceAll(["*"]);
+        return fp.pickSingleFolderAsync();
+    }
+
+    function encodePng(folder, name, tw, th, bytes) {
+        return folder.createFileAsync(name, Windows.Storage.CreationCollisionOption.replaceExisting)
+            .then(function (out) {
+                return out.openAsync(Windows.Storage.FileAccessMode.readWrite).then(function (stream) {
+                    return Imaging.BitmapEncoder.createAsync(Imaging.BitmapEncoder.pngEncoderId, stream)
+                        .then(function (encoder) {
+                            encoder.setPixelData(RGBA8, STRAIGHT, tw, th, 96, 96, bytes);
+                            return encoder.flushAsync().then(function () {
+                                try { stream.close(); } catch (e) { }
+                                return out;
+                            }, function (err) {
+                                try { stream.close(); } catch (e) { }
+                                throw err;
+                            });
+                        });
+                });
+            });
+    }
+
+    /* 原生缩放器：对给定裁剪区域做一次原生裁剪并载入内存 PNG 流，
+     * 之后可按任意目标尺寸反复原生缩放（Fant 适合缩小，Cubic 用于放大）。 */
+    function makeNativeScaler(decoder, crop) {
+        var t = new Imaging.BitmapTransform();
+        t.bounds = { x: crop.x, y: crop.y, width: crop.w, height: crop.h };
+        return decoder.getPixelDataAsync(RGBA8, STRAIGHT, t, IGNORE_EXIF, SRGB).then(function (pd) {
+            var bytes = new Uint8Array(pd.detachPixelData());
+            var mem = new Streams.InMemoryRandomAccessStream();
+            var fail = function (err) { try { mem.close(); } catch (e) { } throw err; };
+            return Imaging.BitmapEncoder.createAsync(Imaging.BitmapEncoder.pngEncoderId, mem).then(function (enc) {
+                enc.setPixelData(RGBA8, STRAIGHT, crop.w, crop.h, 96, 96, bytes);
+                return enc.flushAsync().then(function () {
+                    return Imaging.BitmapDecoder.createAsync(mem).then(function (dec2) {
+                        return {
+                            scale: function (tw, th) {
+                                var st = new Imaging.BitmapTransform();
+                                st.scaledWidth = tw;
+                                st.scaledHeight = th;
+                                st.interpolationMode = (tw < crop.w)
+                                    ? Imaging.BitmapInterpolationMode.fant
+                                    : Imaging.BitmapInterpolationMode.cubic;
+                                return dec2.getPixelDataAsync(RGBA8, STRAIGHT, st, IGNORE_EXIF, SRGB)
+                                    .then(function (pd2) { return new Uint8Array(pd2.detachPixelData()); });
+                            },
+                            close: function () { try { mem.close(); } catch (e) { } }
+                        };
+                    }, fail);
+                }, fail);
+            }, fail);
+        });
+    }
+
+    /* contain 模式：把 fit 尺寸的像素行贴到目标画布中央（纯色或透明补边） */
+    function padToTarget(bytes, fw, fh, tw, th, state) {
+        var out = new Uint8Array(tw * th * 4);
+        if (!state.bgTransparent) {
+            var c = hexToRgb(state.bgColor);
+            for (var i = 0; i < out.length; i += 4) {
+                out[i] = c.r;
+                out[i + 1] = c.g;
+                out[i + 2] = c.b;
+                out[i + 3] = 255;
             }
-            var s = Math.min(tw / source.w, th / source.h);
-            var dw = Math.max(1, Math.round(source.w * s));
-            var dh = Math.max(1, Math.round(source.h * s));
-            var dx = Math.floor((tw - dw) / 2);
-            var dy = Math.floor((th - dh) / 2);
-            ctx.drawImage(stepDown(source.canvas, dw, dh), 0, 0, dw, dh, dx, dy, dw, dh);
-        } else {
-            ctx.drawImage(stepDown(src, tw, th), 0, 0, tw, th);
         }
-
-        var bytes = new Uint8Array(ctx.getImageData(0, 0, tw, th).data.buffer);
-        return encodePng(folder, job.name, tw, th, bytes);
+        var dx = Math.floor((tw - fw) / 2);
+        var dy = Math.floor((th - fh) / 2);
+        for (var y = 0; y < fh; y++) {
+            out.set(bytes.subarray(y * fw * 4, (y + 1) * fw * 4), ((dy + y) * tw + dx) * 4);
+        }
+        return out;
     }
 
     function run(source, state, onProgress) {
@@ -201,25 +202,36 @@
             keys.forEach(function (k) {
                 p = p.then(function () {
                     var g = groups[k];
-                    var isOwner = !!g.crop;
-                    var src = isOwner ? makeCropCanvas(source, g.crop) : source.canvas;
-                    var q = Promise.resolve();
-                    g.jobs.forEach(function (job) {
-                        q = q.then(function () {
-                            onProgress({ done: done, total: jobs.length, name: job.name });
-                            return encodeVariant(src, job, state, source, folder);
-                        }).then(function () {
-                            done++;
-                            results.push({ name: job.name, ok: true });
-                            onProgress({ done: done, total: jobs.length, name: job.name, ok: true });
-                        }, function (err) {
-                            done++;
-                            results.push({ name: job.name, ok: false, message: describe(err) });
-                            onProgress({ done: done, total: jobs.length, name: job.name, ok: false, message: describe(err) });
+                    /* contain 模式裁剪区为整图；cover 模式为按组比例的中心子框 */
+                    var crop = g.crop || { x: 0, y: 0, w: source.w, h: source.h };
+                    return makeNativeScaler(source.decoder, crop).then(function (scaler) {
+                        var q = Promise.resolve();
+                        g.jobs.forEach(function (job) {
+                            q = q.then(function () {
+                                onProgress({ done: done, total: jobs.length, name: job.name });
+                                var fw, fh;
+                                if (g.crop) {
+                                    fw = job.w; fh = job.h;   /* cover：裁剪区已是目标比例，直接缩放 */
+                                } else {
+                                    var s = Math.min(job.w / source.w, job.h / source.h);
+                                    fw = Math.max(1, Math.round(source.w * s));
+                                    fh = Math.max(1, Math.round(source.h * s));
+                                }
+                                return scaler.scale(fw, fh).then(function (bytes) {
+                                    var out = g.crop ? bytes : padToTarget(bytes, fw, fh, job.w, job.h, state);
+                                    return encodePng(folder, job.name, job.w, job.h, out);
+                                });
+                            }).then(function () {
+                                done++;
+                                results.push({ name: job.name, ok: true });
+                                onProgress({ done: done, total: jobs.length, name: job.name, ok: true });
+                            }, function (err) {
+                                done++;
+                                results.push({ name: job.name, ok: false, message: describe(err) });
+                                onProgress({ done: done, total: jobs.length, name: job.name, ok: false, message: describe(err) });
+                            });
                         });
-                    });
-                    return q.then(function () {
-                        if (isOwner) { src.width = 1; src.height = 1; }  /* 释放大画布 */
+                        return q.then(function () { scaler.close(); });
                     });
                 });
             });

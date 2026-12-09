@@ -159,6 +159,7 @@
             if (!file) { setStatus("已取消选择"); return; }
             setStatus("正在解码 " + file.name + " …");
             return PC.Exporter.decodeSource(file).then(function (src) {
+                if (PC.source && PC.source.stream) { try { PC.source.stream.close(); } catch (e) { } }
                 state.file = file;
                 PC.source = src;
                 PC.cropper.setSource(src.canvas, src.w, src.h);
