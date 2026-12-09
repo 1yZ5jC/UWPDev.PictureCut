@@ -8,6 +8,7 @@
         file: null,
         fitMode: "cover",
         bgColor: "#ffffff",
+        bgTransparent: false,
         unplated: false,
         groups: [],          /* 选中的资产组 id */
         lastFolder: null,
@@ -54,7 +55,8 @@
         var c = PC.cropper;
         if (!state.file) { return; }
         if (state.fitMode === "contain") {
-            $("cropInfo").textContent = "完整包含：整图缩放至各目标尺寸，底色 " + state.bgColor;
+            $("cropInfo").textContent = "完整包含：整图缩放至各目标尺寸，底色 " +
+                (state.bgTransparent ? "透明" : state.bgColor);
         } else {
             $("cropInfo").textContent = "裁剪框 " + c.rect.x + "," + c.rect.y + " " + c.rect.w + "×" + c.rect.h +
                 " px — 各资产按自身比例从框中心取图";
@@ -195,6 +197,7 @@
             rect: { x: PC.cropper.rect.x, y: PC.cropper.rect.y, w: PC.cropper.rect.w, h: PC.cropper.rect.h },
             fitMode: state.fitMode,
             bgColor: state.bgColor,
+            bgTransparent: state.bgTransparent,
             groups: groups,
             unplated: state.unplated
         };
@@ -241,7 +244,7 @@
             "2. 拖动移动裁剪框；滚轮或画布底部「框大小」滑杆缩放；方向键微调（Shift 加速）；双击画布或「复位」恢复最大。\n" +
             "3. 「裁剪比例」仅给裁剪框定形；导出时每个资产按自身比例从框中心取图，一次框选可同时产出方形与宽形资产。\n" +
             "4. 右侧用「UWP 全选 / 8.1 全选 / WP8.1 全选」快选资产组，也可逐组勾选；点击「导出资产…」选择目标项目的 images 或 Assets 文件夹。\n" +
-            "5. 「完整包含」模式不裁剪：整图等比缩放居中，四周填充所选底色。\n\n" +
+            "5. 「完整包含」模式不裁剪：整图等比缩放居中，四周填充所选底色（可勾选「透明」保留透明留白）。\n\n" +
             "导出的文件名与 Visual Studio 清单默认引用一致，可直接替换同名占位图。",
             "PictureCut 使用说明");
         dlg.showAsync();
@@ -276,13 +279,19 @@
         });
         $("selFit").addEventListener("change", function (e) {
             state.fitMode = e.target.value;
-            $("bgColor").disabled = (state.fitMode !== "contain");
+            $("bgColor").disabled = (state.fitMode !== "contain") || state.bgTransparent;
+            $("bgTransparent").disabled = (state.fitMode !== "contain");
             refreshStageControls();
             cropper.setMode(state.fitMode);
             updateCropInfo();
         });
         $("bgColor").addEventListener("input", function (e) {
             state.bgColor = e.target.value;
+            updateCropInfo();
+        });
+        $("bgTransparent").addEventListener("change", function (e) {
+            state.bgTransparent = e.target.checked;
+            $("bgColor").disabled = (state.fitMode !== "contain") || state.bgTransparent;
             updateCropInfo();
         });
         $("zoom").addEventListener("input", function (e) {

@@ -163,10 +163,12 @@
         ctx.imageSmoothingEnabled = true;
 
         if (state.fitMode === "contain") {
-            /* 完整包含：整图等比缩放居中，四周填充底色 */
-            var c = hexToRgb(state.bgColor);
-            ctx.fillStyle = "rgb(" + c.r + "," + c.g + "," + c.b + ")";
-            ctx.fillRect(0, 0, tw, th);
+            /* 完整包含：整图等比缩放居中；底色可选纯色或透明（PNG 保留 alpha） */
+            if (!state.bgTransparent) {
+                var c = hexToRgb(state.bgColor);
+                ctx.fillStyle = "rgb(" + c.r + "," + c.g + "," + c.b + ")";
+                ctx.fillRect(0, 0, tw, th);
+            }
             var s = Math.min(tw / source.w, th / source.h);
             var dw = Math.max(1, Math.round(source.w * s));
             var dh = Math.max(1, Math.round(source.h * s));
